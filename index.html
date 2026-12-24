@@ -448,6 +448,21 @@ body.is-intro .tree-base{opacity:0}
 @media(max-width:760px){.meteor-streak{height:1.6px}}
 @media(prefers-reduced-motion:reduce){.meteor-sky{display:none}}
 
+/* --- the title turns into flowing gold script and drifts apart with the tree --- */
+.hero h1{font-family:var(--script);font-weight:400;gap:clamp(6px,1.2vw,20px);line-height:.8;letter-spacing:0}
+.hero h1 .merry,.hero h1 .christmas{display:inline-flex;align-items:baseline;padding:0;margin:0;font-family:var(--script);font-weight:400;font-style:normal;font-size:clamp(60px,7.15vw,115px);line-height:.78;letter-spacing:.004em;text-transform:none;white-space:nowrap;background:none;color:transparent;filter:none;text-shadow:none;animation:none}
+.hero h1 .christmas{font-size:clamp(63px,7.55vw,121px)}
+.hero h1 .letter{display:inline-block;background:linear-gradient(110deg,#fff9ec 0%,#ffe5b1 28%,#ffce86 51%,#ffe6b8 72%,#eef9ff 100%);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 16px rgba(255,212,145,.40)) drop-shadow(0 0 38px rgba(255,199,121,.18)) drop-shadow(0 5px 7px rgba(0,9,12,.68));transform-origin:50% 55%;will-change:transform,opacity,filter;transition:transform 1.5s cubic-bezier(.2,.68,.22,1) var(--dly,0s),opacity 1.15s ease var(--dly,0s),filter 1.1s ease var(--dly,0s)}
+.hero.is-scatter h1 .letter{transform:translate3d(var(--dx,0px),var(--dy,0px),0) rotate(var(--rot,0deg)) scale(var(--sc,1));opacity:.16;filter:drop-shadow(0 0 14px rgba(255,216,157,.26)) blur(1.7px)}
+.hero:not(.is-scatter) h1 .letter{transition-duration:1.05s,1.0s,1.0s}
+@media(max-width:760px){.hero h1 .merry,.hero h1 .christmas{font-size:clamp(44px,12vw,70px)}.hero h1 .christmas{font-size:clamp(46px,12.7vw,74px)}}
+@media(max-width:760px) and (max-height:700px){.hero h1 .merry,.hero h1 .christmas{font-size:clamp(38px,10.5vw,62px)}.hero h1 .christmas{font-size:clamp(40px,11vw,64px)}}
+
+/* --- dreamy swirling star galaxy behind the handwritten countdown --- */
+#introFx{position:absolute;inset:0;z-index:0;width:100%;height:100%;pointer-events:none}
+.countdown-inner{z-index:1}
+body.is-intro .meteor-sky{z-index:17}
+
 </style>
 </head>
 <body>
@@ -530,6 +545,7 @@ body.is-intro .tree-base{opacity:0}
 <div class="shock-ring" id="shockRing" aria-hidden="true"></div>
 
 <div id="countdown" role="status" aria-live="polite" hidden>
+ <canvas id="introFx" aria-hidden="true"></canvas>
  <div class="countdown-inner">
   <div class="countdown-ring" aria-hidden="true"></div>
   <p class="countdown-kicker">A little starlight is on its way</p>
@@ -725,7 +741,7 @@ var canvas=$('scene'),boot=$('boot'),fallback=$('fallback'),heroEl=$('hero'),act
 var paletteBtn=$('paletteBtn'),palettePanel=$('palettePanel'),paletteClose=$('paletteClose'),presetGrid=$('presetGrid'),colorPickers=$('colorPickers'),paletteReset=$('paletteReset');
 var countdownEl=$('countdown'),countdownNumber=$('countdownNumber'),countdownSkip=$('countdownSkip');
 var growthComet=$('growthComet'),shockRing=$('shockRing');
-var fullscreenBtn=$('fullscreenBtn'),treeBaseEl=$('treeBase'),meteorSkyEl=$('meteorSky');
+var fullscreenBtn=$('fullscreenBtn'),treeBaseEl=$('treeBase'),meteorSkyEl=$('meteorSky'),introFxEl=$('introFx');
 var magicCloudEl=$('magicCloud'),magicItems=[];
 var params=new URLSearchParams(location.search);
 var reducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -1447,7 +1463,7 @@ function computeLayout(){
  starEl.style.width=layout.starSize+'px';starEl.style.height=layout.starSize+'px';
  if(treeBaseEl){treeBaseEl.style.left=cx+'px';treeBaseEl.style.top=(cy-FLOOR_Y*scale)+'px';var bw=Math.min(scale*1.90,w*.92);treeBaseEl.style.width=bw+'px';treeBaseEl.style.height=(bw*.115)+'px';}
  stats.layout={cx:cx,cy:cy,scale:scale,fwScale:fwScale,narrow:narrow};
- layoutMagicCloud();
+ layoutMagicCloud();sizeIntroFx();
 }
 function balloonSvg(){
  return '<svg viewBox="0 0 90 130"><path d="M45 8C69 8 82 28 81 52c-1 22-19 34-32 46l-4-10-4 10C28 86 10 74 9 52 8 28 21 8 45 8Z" fill="var(--tone)"/><path d="M45 8C30 8 19 22 17 40c13 0 27-11 36-28-2-2-5-4-8-4Z" fill="#fff" opacity=".24"/><path d="M38 80l7 13 7-13-7-5Z" fill="var(--tone2)"/><path d="M45 93c-9 13 3 17 1 29" fill="none" stroke="rgba(255,243,214,.58)" stroke-width="1.4" stroke-linecap="round"/></svg>';
@@ -1916,6 +1932,7 @@ var still=stillMode();
 var started=false;
 var introActive=false,introCountdownDone=true,introClock=0,introCount=3,grow=1,growStart=-1,countdownHideTimer=0;
 var COUNT_TOTAL=1.8;
+var introFxW=0,introFxH=0,introFxDpr=1,introFxCtx=null,introFxStart=0,introDust=[],introGlints=[];
 var scatterNow=0,scatterTarget=0,scatterHeld=false,holdTimer=0;
 var manualScatter=false,autoScatter=false,autoScatterNext=0,autoScatterEnd=0,nextShootAt=0;
 
@@ -1951,10 +1968,73 @@ function updateGrowthComet(gp){
  growthComet.style.transform='translate3d('+sx.toFixed(1)+'px,'+sy.toFixed(1)+'px,0)';
  growthComet.style.opacity=String(clamp(gp*10,0,1)*clamp((1-gp)*14,0,1));
 }
+function buildIntroFx(){
+ if(introDust.length||!introFxEl)return;
+ var rng=makeRng(0x5EEDC0DE),i,th,rr,u,arm;
+ for(i=0;i<820;i++){
+  if(i<580){arm=i%4;u=Math.pow(rng(),.72);th=arm*TAU/4+u*3.25+(rng()-.5)*.10;rr=.10+Math.pow(u,.86)*.99;}
+  else{th=rng()*TAU;rr=.08+Math.sqrt(rng())*1.02;}
+  introDust.push({th:th,r:rr,sz:.45+rng()*1.35,a:.13+rng()*.44,w:(.11+rng()*.08)*(rr<.55?1.08:1),tw:rng()*TAU,color:rr<.30?'rgb(255,225,172)':(rr<.68?'rgb(255,239,209)':'rgb(152,231,255)'),streak:i<580&&i%9===0});
+ }
+ for(i=0;i<18;i++)introGlints.push({ang:rng()*TAU,r:.42+rng()*.58,ph:rng()*TAU,sz:1.5+rng()*2.0,spd:.2+rng()*.3});
+ sizeIntroFx();
+}
+function sizeIntroFx(){
+ if(!introFxEl)return;var w=Math.max(1,window.innerWidth),h=Math.max(1,window.innerHeight),dpr=Math.min(2,window.devicePixelRatio||1);
+ if(w===introFxW&&h===introFxH&&dpr===introFxDpr)return;
+ introFxW=w;introFxH=h;introFxDpr=dpr;
+ introFxEl.width=Math.max(1,Math.round(w*dpr));introFxEl.height=Math.max(1,Math.round(h*dpr));
+ introFxCtx=introFxEl.getContext('2d');
+}
+function drawIntroFx(t){
+ if(!introFxCtx)return;var c=introFxCtx,w=introFxW,h=introFxH;if(!w||!h)return;
+ c.setTransform(introFxDpr,0,0,introFxDpr,0,0);c.clearRect(0,0,w,h);c.globalCompositeOperation='lighter';
+ var cx=w*.5,cy=h*.455,R=Math.min(w*.36,h*.38);
+ var grow=clamp(.55+.45*(1-Math.pow(1-clamp(t/1.45,0,1),2.2)),.55,1);
+ var fade=clamp(t/.3,0,1)*clamp((3.15-t)/.45,0,1);
+ if(fade<=.002){c.globalCompositeOperation='source-over';c.globalAlpha=1;return;}
+ var i,k,rx,ry,tilt;
+ var g=c.createRadialGradient(cx,cy,0,cx,cy,R*grow*1.2);
+ g.addColorStop(0,'rgba(255,243,214,.42)');g.addColorStop(.12,'rgba(255,219,162,.28)');g.addColorStop(.32,'rgba(136,230,255,.14)');g.addColorStop(.64,'rgba(81,170,255,.055)');g.addColorStop(1,'rgba(255,255,255,0)');
+ c.globalAlpha=fade;c.fillStyle=g;c.fillRect(0,0,w,h);
+ c.save();c.translate(cx,cy);c.rotate(Math.sin(t*.17)*.07);
+ for(k=0;k<18;k++){var ang=k*TAU/18+.08*Math.sin(t*.3+k*1.7);var inr=R*grow*(.10+.04*Math.sin(k*1.9));var outr=R*grow*(.40+.17*Math.sin(k*2.1+t*.25));c.beginPath();c.moveTo(Math.cos(ang)*inr,Math.sin(ang)*inr*.54);c.lineTo(Math.cos(ang)*outr,Math.sin(ang)*outr*.54);c.strokeStyle='rgba(255,232,184,.14)';c.lineWidth=.9;c.stroke();}
+ c.restore();
+ for(k=0;k<5;k++){
+  rx=R*grow*(.40+k*.13);ry=rx*.51;tilt=-.24+k*.055+Math.sin(t*.14+k)*.035;
+  c.save();c.translate(cx,cy);c.rotate(tilt);
+  c.beginPath();c.ellipse(0,0,rx,ry,0,0,TAU);c.strokeStyle='rgba(175,233,255,'+(.09+k*.018)+')';c.lineWidth=.9;c.stroke();
+  c.beginPath();c.ellipse(0,0,rx,ry,0,-.30+t*.07+k*.2,-.30+t*.07+k*.2+.6);c.strokeStyle='rgba(255,226,174,'+(.20+k*.02)+')';c.lineWidth=1.3;c.stroke();
+  c.restore();
+ }
+ c.globalAlpha=1;
+ for(i=0;i<introDust.length;i++){
+  var d=introDust[i],a=d.th+t*d.w,rr=d.r*grow;
+  var x=cx+Math.cos(a)*rr*R*1.29,y=cy+Math.sin(a)*rr*R*.53+Math.sin(a*2.2+t*.35)*R*.013;
+  var al=d.a*fade*(.70+.30*Math.sin(t*1.55+d.tw));
+  c.globalAlpha=al;c.fillStyle=d.color;c.beginPath();c.arc(x,y,d.sz,0,TAU);c.fill();
+  if(d.streak){
+   var a2=a-.045,x2=cx+Math.cos(a2)*rr*R*1.29,y2=cy+Math.sin(a2)*rr*R*.53+Math.sin(a2*2.2+t*.35)*R*.013;
+   c.globalAlpha=al*.55;c.strokeStyle=d.color;c.lineWidth=.8;c.beginPath();c.moveTo(x2,y2);c.lineTo(x,y);c.stroke();
+  }
+ }
+ for(i=0;i<introGlints.length;i++){
+  var q=introGlints[i],qa=q.ang+t*q.spd,qx=cx+Math.cos(qa)*q.r*grow*R*1.29,qy=cy+Math.sin(qa)*q.r*grow*R*.53;
+  var tw=.55+.45*Math.sin(t*1.9+q.ph),sz=q.sz*(.7+tw*.6);
+  c.save();c.translate(qx,qy);c.rotate(qa*.3+t*.04);c.globalAlpha=fade*(.50+.35*tw);c.fillStyle='rgba(255,249,230,.95)';
+  c.beginPath();c.moveTo(0,-sz*3.2);c.lineTo(sz*.62,0);c.lineTo(0,sz*3.2);c.lineTo(-sz*.62,0);c.closePath();c.fill();
+  c.beginPath();c.moveTo(-sz*2.0,0);c.lineTo(0,sz*.50);c.lineTo(sz*2.0,0);c.lineTo(0,-sz*.50);c.closePath();c.fill();
+  c.beginPath();c.arc(0,0,sz*.75,0,TAU);c.fill();c.restore();
+ }
+ c.globalAlpha=1;c.globalCompositeOperation='source-over';
+}
+
 function beginIntro(){
  introActive=true;introCountdownDone=false;introClock=-.2;introCount=3;grow=0;growStart=-1;
+ buildIntroFx();introFxStart=time;sizeIntroFx();
  document.body.classList.add('is-intro');
  countdownEl.hidden=false;countdownEl.classList.remove('is-leaving');
+ launchShootingStars(1);
  setCountdownValue(3,true);
   starEl.style.opacity='0';
   hideComet();if(shockRing)shockRing.classList.remove('is-go');
@@ -1968,13 +2048,14 @@ function updateIntro(dt){
   if(introClock<COUNT_TOTAL){
    var n=introClock<0?3:3-Math.floor(introClock/(COUNT_TOTAL/3));
    if(n<1)n=1;
-   if(n!==introCount){introCount=n;setCountdownValue(n,true);}
+   if(n!==introCount){introCount=n;setCountdownValue(n,true);launchShootingStars(1);}
    return;
   }
   introCountdownDone=true;introCount=0;
   hideCountdown(true);
   document.body.classList.remove('is-intro');
   growStart=time;
+  pulseShock();
   return;
  }
  var gp=clamp((time-growStart)/3.0,0,1);
@@ -2011,15 +2092,39 @@ function skipIntro(){
  stats.introSkipped=true;
 }
 
+
+function prepareHeroTitle(){
+ var h1=heroEl&&heroEl.querySelector('h1');if(!h1||h1.dataset.lettersReady)return;
+ var words=h1.querySelectorAll('span.merry,span.christmas');if(!words.length)return;
+ var letters=[],rng=makeRng(0x5EA5C0DE),i,j;
+ h1.setAttribute('aria-label','Merry Christmas');
+ for(i=0;i<words.length;i++){
+  var wd=words[i],txt=wd.textContent;wd.textContent='';wd.setAttribute('aria-hidden','true');
+  var frag=document.createDocumentFragment();
+  for(j=0;j<txt.length;j++){var sp=document.createElement('span');sp.className='letter';sp.textContent=txt[j];frag.appendChild(sp);letters.push(sp);}
+  wd.appendChild(frag);
+ }
+ var center=(letters.length-1)/2;
+ for(i=0;i<letters.length;i++){
+  var f=(i-center)/Math.max(1,center),sp2=letters[i];
+  sp2.style.setProperty('--dx','calc('+(f*7.4).toFixed(2)+'vw + '+((rng()-.5)*2.8).toFixed(2)+'vw)');
+  sp2.style.setProperty('--dy','calc('+(-.12-Math.abs(f)*3.0+(rng()-.5)*4.4).toFixed(2)+'vh)');
+  sp2.style.setProperty('--rot',(f*13+(rng()-.5)*18).toFixed(1)+'deg');
+  sp2.style.setProperty('--sc',(.70+rng()*.26).toFixed(2));
+  sp2.style.setProperty('--dly',(Math.abs(f)*.16+rng()*.035).toFixed(2)+'s');
+ }
+ h1.dataset.lettersReady='1';
+}
 function refreshScatter(){
  var wasScatterTarget=scatterTarget;
  scatterTarget=(manualScatter||autoScatter)?1:0;
  if(magicCloudEl)magicCloudEl.classList.toggle('is-open',scatterTarget===1);
+ if(heroEl)heroEl.classList.toggle('is-scatter',scatterTarget===1);
  if(scatterTarget===1&&wasScatterTarget!==1)nextShootAt=time;
  if(scatterTarget===0)nextShootAt=0;
 }
 function launchShootingStars(count){
- if(!meteorSkyEl||stillMode()||introActive||!layout)return;
+ if(!meteorSkyEl||stillMode()||!layout)return;
  var w=layout.w,h=layout.h,i;
  for(i=0;i<count;i++){
   var el=document.createElement('i');el.className='meteor-streak';
@@ -2138,6 +2243,7 @@ function tick(now){
  var raw=Math.max(.001,(now-last)/1000);last=now;
  var dt=Math.min(.05,raw);time+=dt;stats.time=time;
  updateIntro(dt);stats.grow=Math.round(grow*1000)/1000;stats.intro=introActive;
+ if(!countdownEl.hidden)drawIntroFx(Math.max(0,time-introFxStart));
  scatterNow+=(scatterTarget-scatterNow)*(1-Math.exp(-dt*7.5));if(scatterTarget===0&&scatterNow<.001)scatterNow=0;
  stats.scatter=Math.round(scatterNow*1000)/1000;
  updateAutoScatter();
@@ -2416,7 +2522,7 @@ try{
  applyPaletteColors(paletteState);
  buildStaticScene();
  buildPaletteUI();
- buildMagicCloud();layoutMagicCloud();
+ buildMagicCloud();layoutMagicCloud();prepareHeroTitle();
  computeLayout();resizeRenderer();
  angle=.42;time=1.2;
  stats.angle=angle;
